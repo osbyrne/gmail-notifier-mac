@@ -71,7 +71,18 @@ You can also manage the package, account list, and LaunchAgent declaratively via
 
 ## Google review and sync behavior
 
-The [homepage](https://gmailnotifierformac.osbyrne.workers.dev/) and [privacy policy](https://gmailnotifierformac.osbyrne.workers.dev/privacy) are static assets. Deploy with `npx wrangler deploy --config site/wrangler.jsonc`.
+The [homepage](https://gmailnotifierformac.osbyrne.workers.dev/) and [privacy policy](https://gmailnotifierformac.osbyrne.workers.dev/privacy) are static assets. Every branch and tag push queues a production deployment of the pushed revision through [GitHub Actions](https://github.com/osbyrne/gmail-notifier-mac/actions/workflows/website.yml). The workflow type-checks the Alchemy stack, adopts the existing Worker and compares the live assets with `site/public`. Use Run workflow to redeploy a revision.
+
+For a manual deployment with a configured Alchemy profile, run these commands from `site/`.
+
+```sh
+bun install --frozen-lockfile
+bun run check
+bun run deploy --profile osbyrne
+bun run verify
+```
+
+Local deployments use Cloudflare state. GitHub runners use temporary state and adopt the Worker by name. The separate `site/stacks/github.ts` stack manages the account ID variable and deployment secret. Its Workers Scripts Write token can edit all Workers in the account. Limit push access accordingly. To review credential changes from `site/`, run `GITHUB_TOKEN="$(gh auth token)" bun alchemy plan stacks/github.ts --stage prod --profile osbyrne`.
 
 Google classifies Gmail metadata as restricted. Testing grants expire after seven days. Production status alone does not establish verification or guarantee Advanced Protection access. To replace a legacy grant, revoke it in Google Account connections and sign in again.
 

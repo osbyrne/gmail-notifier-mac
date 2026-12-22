@@ -4,3 +4,6 @@ result-*
 .DS_Store
 
 .wrangler/
+site/node_modules/
+site/.alchemy/
+site/.env*
