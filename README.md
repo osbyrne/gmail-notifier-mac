@@ -6,9 +6,9 @@ Lightweight, zero-dependency native Swift macOS menu bar notifier for Gmail and 
 
 ## Features
 
-- Uses persistent TLS IMAP `IDLE` connections (`imap.gmail.com:993`) for instant new-mail alerts across multiple accounts.
-- Authenticates via **Sign in with Google** (Desktop OAuth 2.0 + PKCE + IMAP `XOAUTH2`) directly from the menu bar.
-- Stores **no** email bodies, attachments, or local mail caches on disk; only the last seen `UID` and `UIDVALIDITY` per account are saved in `~/Library/Application Support/com.osbyrne.gmail-notifier/state.json`.
+- Checks Gmail history every 30 seconds for new unread inbox mail. New sign-ins request metadata only. Older grants retain IMAP IDLE until you sign in again.
+- Authenticates via **Sign in with Google** (Desktop OAuth 2.0 + PKCE) directly from the menu bar.
+- Stores **no** email bodies, attachments, or local mail caches on disk; only the Gmail history ID or legacy IMAP sync positions per account are saved in `~/Library/Application Support/com.osbyrne.gmail-notifier/state.json`.
 - Stores OAuth client credentials and per-account tokens in a single **macOS Keychain** item (`com.osbyrne.gmail-notifier`) with in-memory caching, so approving **Always Allow** once after a rebuild covers all accounts.
 - Sends native macOS Notification Center alerts (`GmailNotifier.app`); clicking a notification opens the exact message in Google Chrome (`https://mail.google.com/mail/?authuser=<email>#search/rfc822msgid:<id>`).
 - Runs silently as a menu bar utility (`LSUIElement = true`, no Dock icon) with Add Account, Remove Account, Pause/Resume, Test Notification, Notification Settings shortcut, and sleep/wake recovery.
@@ -27,7 +27,7 @@ Startup is off by default. To launch at login, copy GmailNotifier.app to ~/Appli
 
 ### 2. Sign in with Google from the menu bar
 
-1. In Google Cloud Console, create or select a project, enable the **Gmail API**, configure the **OAuth consent screen** (scopes `https://mail.google.com/` and `https://www.googleapis.com/auth/userinfo.email`), and create an **OAuth client ID** of type **Desktop app**. Download the `client_secret_*.json` file.
+1. In Google Cloud Console, create or select a project, enable the **Gmail API**, configure the **OAuth consent screen** (scopes `https://www.googleapis.com/auth/gmail.metadata` and `https://www.googleapis.com/auth/userinfo.email`), and create an **OAuth client ID** of type **Desktop app**. Download the `client_secret_*.json` file.
 2. Click the **megaphone icon** in the macOS menu bar and choose **Add Account (Sign in with Google)...**.
 3. On first run, import your `client_secret_*.json` file (or paste Client ID and Client Secret).
 4. Chrome opens Google's **"Sign in with Google"** consent screen; choose your Google account and approve.
@@ -67,3 +67,12 @@ You can also manage the package, account list, and LaunchAgent declaratively via
   };
 }
 ```
+
+
+## Google review and sync behavior
+
+The [homepage](https://gmailnotifierformac.osbyrne.workers.dev/) and [privacy policy](https://gmailnotifierformac.osbyrne.workers.dev/privacy) are static assets. Deploy with `npx wrangler deploy --config site/wrangler.jsonc`.
+
+Google classifies Gmail metadata as restricted. Testing grants expire after seven days. Production status alone does not establish verification or guarantee Advanced Protection access. To replace a legacy grant, revoke it in Google Account connections and sign in again.
+
+The first successful metadata check establishes a baseline. Each poll considers the five latest inbox arrivals and alerts only for messages still unread in the inbox. If Gmail expires the history cursor, monitoring resumes from the current mailbox position without replaying older messages.
