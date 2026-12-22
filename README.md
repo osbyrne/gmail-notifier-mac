@@ -87,3 +87,9 @@ Local deployments use Cloudflare state. GitHub runners use temporary state and a
 Google classifies Gmail metadata as restricted. Testing grants expire after seven days. Production status alone does not establish verification or guarantee Advanced Protection access. To replace a legacy grant, revoke it in Google Account connections and sign in again.
 
 The first successful metadata check establishes a baseline. Each poll considers the five latest inbox arrivals and alerts only for messages still unread in the inbox. If Gmail expires the history cursor, monitoring resumes from the current mailbox position without replaying older messages.
+
+## macOS releases
+
+[Download the latest stable disk image](https://github.com/osbyrne/gmail-notifier-mac/releases/latest/download/GmailNotifier.dmg) for macOS 14 or later. Open the image and drag GmailNotifier into Applications. The universal app runs on Apple silicon and Intel. It is ad hoc signed and has not been notarized by Apple. macOS may block it on first launch. Follow the Google OAuth setup above to connect an account.
+
+Pushing a tag runs the Swift tests, compiles both architectures, verifies the signature and disk image, and attaches `GmailNotifier.dmg` to a GitHub release. Tags with a hyphen create prereleases. Publishing a release through GitHub also runs the workflow. To build locally with Xcode command line tools, run `scripts/build-dmg.sh v0.1.0`.

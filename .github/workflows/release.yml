@@ -1,0 +1,52 @@
+name: Release macOS app
+
+on:
+  push:
+    tags: ['**']
+  release:
+    types: [published]
+
+concurrency:
+  group: dmg-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: scripts/build-dmg.sh "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: .build/GmailNotifier.dmg
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-dmg
+      - name: Attach universal disk image to the tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" GmailNotifier.dmg --clobber
+          else
+            args=()
+            if [[ "$tag" == *-* ]]; then args+=(--prerelease); fi
+            gh release create "$tag" GmailNotifier.dmg --verify-tag --title "$tag" "${args[@]}" \
+              --notes "Universal macOS 14+ build for Apple silicon and Intel. Ad hoc signed, without Apple notarization. First use requires a Google desktop OAuth client. See the README for setup."
+          fi
