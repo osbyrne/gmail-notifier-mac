@@ -37,6 +37,7 @@ struct AppConfig: Codable, Sendable, Equatable {
 struct AccountState: Codable, Sendable, Equatable {
     var uidValidity: UInt32
     var lastSeenUid: UInt32
+    var historyId: String?
 }
 
 struct MailSummary: Sendable, Equatable {
@@ -88,6 +89,7 @@ struct OAuthTokens: Codable, Sendable, Equatable {
     var accessToken: String
     var refreshToken: String
     var expiresAt: Date
+    var metadataOnly: Bool?
 
     var isExpiringSoon: Bool {
         expiresAt <= Date().addingTimeInterval(300)
@@ -196,6 +198,11 @@ actor StateStore {
 
     func update(email: String, uidValidity: UInt32, lastSeenUid: UInt32) throws {
         states[email.lowercased()] = AccountState(uidValidity: uidValidity, lastSeenUid: lastSeenUid)
+        try persist()
+    }
+
+    func updateHistory(email: String, id: String) throws {
+        states[email.lowercased()] = AccountState(uidValidity: 0, lastSeenUid: 0, historyId: id)
         try persist()
     }
 

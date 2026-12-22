@@ -68,7 +68,7 @@ enum OAuthHelpers {
     static let authEndpoint = "https://accounts.google.com/o/oauth2/v2/auth"
     static let tokenEndpoint = "https://oauth2.googleapis.com/token"
     static let userInfoEndpoint = "https://www.googleapis.com/oauth2/v2/userinfo"
-    static let scope = "https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email"
+    static let scope = "https://www.googleapis.com/auth/gmail.metadata https://www.googleapis.com/auth/userinfo.email"
 
     static func base64URLEncode(_ data: Data) -> String {
         data.base64EncodedString()
@@ -406,6 +406,7 @@ final class LoopbackOAuthServer: @unchecked Sendable {
 
 enum OAuthClient {
     private struct TokenResponse: Decodable {
+        let scope: String?
         let access_token: String?
         let expires_in: Int?
         let refresh_token: String?
@@ -485,7 +486,8 @@ enum OAuthClient {
         return OAuthTokens(
             accessToken: accessToken,
             refreshToken: response.refresh_token ?? current.refreshToken,
-            expiresAt: Date().addingTimeInterval(expiresIn)
+            expiresAt: Date().addingTimeInterval(expiresIn),
+            metadataOnly: current.metadataOnly
         )
     }
 
@@ -511,6 +513,9 @@ enum OAuthClient {
             let reason = response.error_description ?? response.error ?? "Missing access_token"
             throw OAuthError.tokenExchangeFailed(reason)
         }
+        if let granted = response.scope, !granted.split(separator: " ").contains("https://www.googleapis.com/auth/gmail.metadata") {
+            throw OAuthError.authorizationFailed("Google did not grant access to Gmail metadata.")
+        }
         guard let refreshToken = response.refresh_token, !refreshToken.isEmpty else {
             throw OAuthError.tokenExchangeFailed("Google did not return a refresh_token. Try revoking prior app access or re-consenting.")
         }
@@ -518,7 +523,8 @@ enum OAuthClient {
         return OAuthTokens(
             accessToken: accessToken,
             refreshToken: refreshToken,
-            expiresAt: Date().addingTimeInterval(expiresIn)
+            expiresAt: Date().addingTimeInterval(expiresIn),
+            metadataOnly: true
         )
     }
 

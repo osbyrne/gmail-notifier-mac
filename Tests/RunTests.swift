@@ -36,6 +36,7 @@ struct TestRunner {
         testSelectAndSearchParsing()
         testOAuthHelpers()
         testXOAuth2Payload()
+        testGmailMetadata()
         testOAuthTokensCoding()
         testOAuthErrorClassification()
         testCredentialStore()
@@ -255,7 +256,7 @@ struct TestRunner {
         )
         let components = URLComponents(url: authURL, resolvingAgainstBaseURL: false)
         let query = Dictionary((components?.queryItems ?? []).compactMap { item in item.value.map { (item.name, $0) } }, uniquingKeysWith: { a, _ in a })
-        expectEqual(query["scope"], "https://mail.google.com/ https://www.googleapis.com/auth/userinfo.email", "OAuth scope")
+        expectEqual(query["scope"], "https://www.googleapis.com/auth/gmail.metadata https://www.googleapis.com/auth/userinfo.email", "OAuth scope")
         expectEqual(query["access_type"], "offline", "OAuth offline access")
         expectEqual(query["code_challenge_method"], "S256", "OAuth PKCE S256")
         expectEqual(query["prompt"], "consent select_account", "OAuth prompt")
@@ -269,6 +270,24 @@ struct TestRunner {
             "user=user@gmail.com\u{01}auth=Bearer ya29.token\u{01}\u{01}",
             "XOAUTH2 SASL payload matches RFC format"
         )
+    }
+
+    private static func testGmailMetadata() {
+        let history = #"{"historyId":"123","history":[{},{"messagesAdded":[{"message":{"id":"a1"}}]}],"nextPageToken":"more"}"#
+        let page = try? JSONDecoder().decode(GmailMetadata.History.self, from: Data(history.utf8))
+        expectEqual(page?.ids, ["a1"], "extracts added message IDs")
+        expectEqual(page?.nextPageToken, "more", "preserves pagination")
+        let json = #"{"labelIds":["INBOX","UNREAD"],"payload":{"headers":[{"name":"From","value":"Alex <a@example.org>"},{"name":"subject","value":"Hello"},{"name":"Message-ID","value":"<id@example.org>"}]}}"#
+        func summary(_ input: String) -> MailSummary? {
+            let message = try? JSONDecoder().decode(GmailMetadata.Message.self, from: Data(input.utf8))
+            return message?.summary(email: "me@example.org", id: "a1")
+        }
+        expectEqual(summary(json)?.messageId, "id@example.org", "normalizes message ID")
+        expectEqual(summary(json)?.subject, "Hello", "case insensitive subject")
+        expectEqual(summary(json)?.from, "Alex", "sender display name")
+        for label in ["INBOX", "UNREAD"] {
+            expectEqual(summary(json.replacingOccurrences(of: label, with: "OTHER")), nil, "requires " + label)
+        }
     }
 
     private static func testOAuthTokensCoding() {

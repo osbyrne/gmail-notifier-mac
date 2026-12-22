@@ -411,10 +411,24 @@ actor IMAPAccountMonitor {
             }
 
             do {
-                try await runSingleSession()
+                if try CredentialStore.getTokens(for: account.email)?.metadataOnly == true {
+                    let cursor = await stateStore.state(for: account.email)?.historyId
+                    let (latest, messages) = try await GmailMetadata(email: account.email).poll(since: cursor)
+                    try Task.checkCancellation()
+                    guard !isPaused, !isStopped else { continue }
+                    if latest != cursor { try await stateStore.updateHistory(email: account.email, id: latest) }
+                    onStatusChange(account.email, .connected)
+                    for message in messages { onNewMail(message) }
+                    try await Task.sleep(nanoseconds: 30_000_000_000)
+                } else {
+                    try await runSingleSession()
+                }
                 attempt = 0
             } catch is CancellationError {
                 break
+            } catch GmailMetadata.Failure.forbidden {
+                onStatusChange(account.email, .reconnecting("Gmail API access denied, retry in 60s"))
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
             } catch let error as IMAPError {
                 if case .authenticationFailed(let msg) = error {
                     logError("[\(account.email)] \(msg)")

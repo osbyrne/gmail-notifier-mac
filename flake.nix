@@ -134,6 +134,7 @@
                 -framework Foundation \
                 -framework Network \
                 -framework Security \
+                Sources/GmailMetadata.swift \
                 Sources/Models.swift \
                 Sources/MIMEParser.swift \
                 Sources/IMAPParser.swift \
