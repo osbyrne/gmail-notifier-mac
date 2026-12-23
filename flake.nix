@@ -3,20 +3,25 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    git-hooks = {
+      url = "github:cachix/git-hooks.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      git-hooks,
+    }:
     let
       supportedSystems = [
         "aarch64-darwin"
         "x86_64-darwin"
       ];
       forAllSystems =
-        f:
-        nixpkgs.lib.genAttrs supportedSystems (
-          system: f nixpkgs.legacyPackages.${system}
-        );
+        f: nixpkgs.lib.genAttrs supportedSystems (system: f nixpkgs.legacyPackages.${system});
     in
     {
       packages = forAllSystems (
@@ -105,11 +110,20 @@
       checks = forAllSystems (
         pkgs:
         let
+          system = pkgs.stdenv.hostPlatform.system;
           swiftArch = pkgs.stdenv.hostPlatform.swift.arch;
           sdkRoot = pkgs.apple-sdk_15.sdkroot;
         in
         {
-          package = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+          pre-commit-check = git-hooks.lib.${system}.run {
+            src = ./.;
+            hooks = {
+              nixfmt.enable = true;
+              check-merge-conflicts.enable = true;
+            };
+          };
+
+          package = self.packages.${system}.default;
 
           unit-tests = pkgs.stdenv.mkDerivation {
             name = "gmail-notifier-mac-unit-tests";
@@ -156,15 +170,23 @@
         }
       );
 
-      devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
-          packages = [
-            pkgs.swift
-            pkgs.apple-sdk_15
-            pkgs.nixfmt
-          ];
-        };
-      });
+      devShells = forAllSystems (
+        pkgs:
+        let
+          preCommit = self.checks.${pkgs.stdenv.hostPlatform.system}.pre-commit-check;
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              pkgs.swift
+              pkgs.apple-sdk_15
+              pkgs.nixfmt
+            ]
+            ++ preCommit.enabledPackages;
+            shellHook = preCommit.shellHook;
+          };
+        }
+      );
 
       homeManagerModules.default = import ./nix/home-manager-module.nix self;
     };

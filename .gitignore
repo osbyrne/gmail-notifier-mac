@@ -1,6 +1,8 @@
 result
 result-*
 .build
+.direnv/
+.pre-commit-config.yaml
 .DS_Store
 
 .wrangler/
